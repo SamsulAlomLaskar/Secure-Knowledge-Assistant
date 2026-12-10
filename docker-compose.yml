@@ -1,0 +1,56 @@
+# Node implementation. /ask uses Ollama — on the host run: ollama pull llama3.2:3b
+# Web UI: public/ sidebar (General | HR | Finance), auth via X-Team header
+# Default API URL: host Ollama at host.docker.internal:11434
+# Bundled Ollama: docker compose --profile ollama up --build
+#   and set DOCKER_OLLAMA_BASE_URL=http://ollama:11434 in .env
+services:
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Xenova/all-MiniLM-L6-v2}
+      RERANKER_MODEL: ${RERANKER_MODEL:-Xenova/ms-marco-MiniLM-L-6-v2}
+      PORT: "3000"
+      MAX_QUESTION_LENGTH: ${MAX_QUESTION_LENGTH:-500}
+      MAX_BODY_BYTES: ${MAX_BODY_BYTES:-8192}
+      # ENABLE_DEMO_UI: ${ENABLE_DEMO_UI:-0}
+      # DEMO_KEYS_PATH: ${DEMO_KEYS_PATH:-/app/demo-keys.json}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - knowledge-data:/app/data
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_started
+        required: false
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  knowledge-data:
+  ollama-data:

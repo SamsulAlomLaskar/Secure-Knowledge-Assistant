@@ -1,0 +1,11 @@
+node_modules
+data/*
+!data/demo-keys.json
+.env
+.git
+.cursor
+eval
+test
+test_questions_all.md
+Assessment _ C2 Level.docx
+*.log
